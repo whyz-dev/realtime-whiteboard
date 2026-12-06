@@ -3,6 +3,9 @@ const drawing = document.querySelector('#drawing').getContext('2d');
 const preview = document.querySelector('#preview');
 const previewInk = preview.getContext('2d');
 const roomPicker = document.querySelector('#room');
+const brushColor = document.querySelector('#color');
+const brushWidth = document.querySelector('#width');
+const widthValue = document.querySelector('#width-value');
 const undo = document.querySelector('#undo');
 const redo = document.querySelector('#redo');
 const statusLabel = document.querySelector('#status');
@@ -37,6 +40,9 @@ roomPicker.addEventListener('change', () => {
   updateControls();
   statusLabel.textContent = `Joining ${roomPicker.value}…`;
   send({ type: 'join', room: roomPicker.value });
+});
+brushWidth.addEventListener('input', () => {
+  widthValue.value = `${brushWidth.value} px`;
 });
 undo.addEventListener('click', () => send({ type: 'undo' }));
 redo.addEventListener('click', () => send({ type: 'redo' }));
@@ -160,7 +166,12 @@ function clearDraft() {
 
 preview.addEventListener('pointerdown', (event) => {
   if (room === null || draft !== null || event.button !== 0) return;
-  draft = { pointerId: event.pointerId, points: [canvasPoint(event)], color: '#000000', width: 3 };
+  draft = {
+    pointerId: event.pointerId,
+    points: [canvasPoint(event)],
+    color: brushColor.value,
+    width: brushWidth.valueAsNumber,
+  };
   preview.setPointerCapture(event.pointerId);
   send({ type: 'preview_start' });
 });

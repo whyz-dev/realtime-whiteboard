@@ -6,12 +6,27 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <h1>Realtime Whiteboard</h1>
-<label for="room">Room</label>
-<select id="room" disabled>
-  <option value="" disabled selected>Select a room</option>
-</select>
-<button id="undo" type="button" disabled>Undo</button>
-<button id="redo" type="button" disabled>Redo</button>
+<div class="toolbar">
+  <div class="tool">
+    <label for="room">Room</label>
+    <select id="room" disabled>
+      <option value="" disabled selected>Select a room</option>
+    </select>
+  </div>
+  <div class="tool">
+    <label for="color">Color</label>
+    <input id="color" type="color" value="#000000">
+  </div>
+  <div class="tool">
+    <label for="width">Width</label>
+    <input id="width" type="range" min="1" max="32" value="3">
+    <output id="width-value" for="width">3 px</output>
+  </div>
+  <div class="tool">
+    <button id="undo" type="button" disabled>Undo</button>
+    <button id="redo" type="button" disabled>Redo</button>
+  </div>
+</div>
 <p id="status" role="status">Connecting…</p>
 <div class="board">
   <canvas id="drawing" width="1280" height="720" aria-label="Shared drawing canvas"></canvas>
