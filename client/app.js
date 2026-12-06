@@ -17,7 +17,6 @@ const PREVIEW_INTERVAL_MS = 34; // At most about 30 updates per second.
 let room = null;
 let joining = false;
 let replaying = false;
-const strokes = []; // Visible strokes confirmed by the server.
 const remotePreviews = new Map(); // preview_id -> latest snapshot, or null before the first update
 let draft = null;
 let previewTimer = null;
@@ -35,6 +34,7 @@ function updateControls() {
 roomPicker.addEventListener('change', () => {
   room = null;
   joining = true;
+  replaying = false;
   remotePreviews.clear();
   clearDraft();
   updateControls();
@@ -66,14 +66,12 @@ socket.addEventListener('message', ({ data }) => {
       updateControls();
       break;
     case 'sync_start':
-      replaying = true;
-      strokes.length = 0;
-      clear(drawing);
+      // A history replay from the previous room can arrive during a switch.
+      replaying = event.room === roomPicker.value;
+      if (replaying) clear(drawing);
       break;
     case 'stroke':
-      // While waiting for sync_start, ignore events from the old room.
       if (replaying || room !== null) {
-        strokes.push(event);
         paintStroke(drawing, event);
         if (remotePreviews.delete(event.preview_id)) paintPreviews();
       }
@@ -92,18 +90,12 @@ socket.addEventListener('message', ({ data }) => {
       if (remotePreviews.delete(event.preview_id)) paintPreviews();
       break;
     case 'sync_end':
+      if (!replaying) break;
       replaying = false;
       joining = false;
       room = event.room;
       statusLabel.textContent = `Connected: ${room}`;
       updateControls();
-      break;
-    case 'undo':
-      if (room !== null) {
-        strokes.pop();
-        clear(drawing);
-        for (const stroke of strokes) paintStroke(drawing, stroke);
-      }
       break;
   }
 });
