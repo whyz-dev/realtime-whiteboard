@@ -1,91 +1,45 @@
-# Collaborative Whiteboard Protocol
+# Collaborative Whiteboard Protocol: Rooms
 
-The `bare-bones` starter implements live `draw` broadcasts only. `clear` and
-`sync` describe planned behavior; the starter does not store drawing history.
+This is the contract for `feature/rooms`, which replaces the draw-only `bare-bones` protocol. The browser and server can be developed separately against these messages.
 
-## 1. Connection
+## Connection
 
-- Transport: TCP
-- Protocol: WebSocket (RFC 6455)
-- Default address: `ws://localhost:8080/ws` (open the page at `http://localhost:8080/`). Both use the same port.
-- Message format: UTF-8 JSON
-- Each WebSocket message contains one JSON object.
-- Starter limit: one unfragmented text frame per message, at most 4096 bytes.
+- WebSocket (RFC 6455) over TCP at `ws://localhost:8080/ws` by default. Use `wss://` if the page is served over HTTPS.
+- Each message is a single, unfragmented UTF-8 JSON object, at most 4096 bytes.
+- A connection starts outside any room. It can switch rooms without reconnecting.
 
-## 2. Canvas
+## Messages
 
-- Width: 1280
-- Height: 720
-- Origin: top-left (0, 0)
+| Direction | Example | Meaning |
+|---|---|---|
+| Server → client | `{"type":"rooms","rooms":["room-1","room-2"]}` | Fixed list offered after connecting. |
+| Client → server | `{"type":"join","room":"room-1"}` | Select or switch to a known room. |
+| Server → client | `{"type":"sync_start","room":"room-1"}` | Clear the local canvas and begin reading the room's visible history. |
+| Both ways | See `stroke` below | Client submits a completed drag. Server sends a stroke for live drawing, redo, or history replay. |
+| Server → client | `{"type":"sync_end","room":"room-1"}` | Replay finished; drawing and history controls can be used. |
+| Both ways | `{"type":"undo"}` | Client requests undo. Server tells the room to remove its most recent visible stroke. |
+| Client → server | `{"type":"redo"}` | Restore the most recently undone stroke. The server broadcasts it as `stroke`. |
 
-## 3. Message Types
-
-| Type  | Direction       | Description          |
-|-------|-----------------|----------------------|
-| draw  | Client ↔ Server | Draw a line segment  |
-| clear | Client ↔ Server | Clear the canvas     |
-| sync  | Server → Client | Send drawing history |
-
-### draw
-
-Coordinates are integer canvas pixels (`0–1279` horizontally, `0–719` vertically).
-The starter accepts `#RRGGBB` colors and integer widths from 1 to 32 pixels.
+A `stroke` describes one completed drag:
 
 ```json
 {
-    "type": "draw",
-    "x1": 100,
-    "y1": 100,
-    "x2": 120,
-    "y2": 120,
-    "color": "#000000",
-    "width": 3
+  "type": "stroke",
+  "points": [[100, 100], [110, 104], [120, 110]],
+  "color": "#000000",
+  "width": 3
 }
 ```
 
-### clear
+- `points` contains 2–256 `[x, y]` pairs. Coordinates are integer pixels: `x` is `0–1279`, `y` is `0–719`, and `(0, 0)` is the upper-left of the canvas.
+- `color` is `#RRGGBB` and `width` is an integer `1–32`. The point limit keeps even a maximum-size stroke below the WebSocket message limit. The browser may downsample long drags before sending.
+- While dragging, only the drawing tab shows a temporary preview. The official stroke is submitted on release and rendered from the server's broadcast, including in the sender's tab.
 
-```json
-{
-    "type": "clear"
-}
-```
+## Room history and ordering
 
-### sync
+- Each room has a list of visible strokes and a stack of undone strokes. Undo moves the last visible stroke to the redo stack. Redo moves the top of that stack back to the visible list. Submitting a new stroke clears the redo stack.
+- History belongs to the room, not to individual users. It survives an empty room but is only kept in memory, so restarting the server resets it.
+- Joining sends `sync_start`, one `stroke` message per visible stroke (oldest first), then `sync_end`. Replay uses multiple messages so the full history does not have to fit in one WebSocket frame. Room events do not interleave with this replay for the joining client.
+- Live events go only to clients in that room, in server order, including the sender. Before joining, drawing and history commands have no effect. An unknown room, invalid message, or undo/redo with nothing to move has no effect.
 
-```json
-{
-    "type": "sync",
-    "history": [
-        {
-            "type": "draw",
-            "x1": 100,
-            "y1": 100,
-            "x2": 120,
-            "y2": 120,
-            "color": "#000000",
-            "width": 3
-        }
-    ]
-}
-```
-
-## 4. Server Behavior
-
-- Accept multiple WebSocket connections.
-- Send drawing history to newly connected clients.
-- Store received drawing events.
-- Broadcast draw and clear messages to all clients,
-  including the sender.
-- Delete drawing history when receiving clear.
-- Process events in a consistent order.
-
-## 5. Client Behavior
-
-- Connect to the server using WebSocket.
-- Send draw messages on mouse movement while drawing.
-- Send clear messages when the clear button is pressed.
-- Render draw and clear events received from the server.
-- On sync, clear the local canvas and replay the history.
-- Do not render outgoing events before receiving them
-  back from the server.
+The draw-only `draw` and planned `clear` messages are not part of this version.
