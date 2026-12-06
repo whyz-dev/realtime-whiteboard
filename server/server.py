@@ -15,7 +15,13 @@ from threading import Lock, Thread
 DEFAULT_PORT = 8080
 WS_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 MAX_MESSAGE = 4096
-INDEX = Path(__file__).resolve().parents[1] / "client" / "index.html"
+CLIENT_DIR = Path(__file__).resolve().parents[1] / "client"
+# Only these fixed paths are served, so no request can reach other files.
+STATIC_FILES = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+}
 
 clients = set()
 # Serialize broadcasts and control replies so frames cannot interleave on a socket.
@@ -36,9 +42,9 @@ def read_request(stream):
     raise ValueError("Incomplete or oversized HTTP headers")
 
 
-def http_reply(conn, status, body=b""):
+def http_reply(conn, status, body=b"", content_type="text/html; charset=utf-8"):
     header = (
-        f"HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\n"
+        f"HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\n"
         f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n"
     )
     conn.sendall(header.encode("ascii") + body)
@@ -178,8 +184,10 @@ def handle_connection(conn, port):
             local_hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
             if method != "GET" or version != "HTTP/1.1" or host not in local_hosts:
                 raise ValueError("Expected a local HTTP/1.1 GET")
-            if path == "/":
-                http_reply(conn, "200 OK", INDEX.read_bytes())
+            if path in STATIC_FILES:
+                name, content_type = STATIC_FILES[path]
+                body = (CLIENT_DIR / name).read_bytes()
+                http_reply(conn, "200 OK", body, content_type)
                 return
             if path != "/ws":
                 http_reply(conn, "404 Not Found")

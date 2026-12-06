@@ -1,0 +1,3 @@
+body { font-family: system-ui, sans-serif; margin: 1rem; }
+canvas { display: block; width: 100%; max-width: 1280px; height: auto;
+         outline: 1px solid #888; background: white; touch-action: none; }

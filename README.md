@@ -16,7 +16,7 @@ If port 8080 is in use, run `make run PORT=8765` or add `--port 8765` to the Pyt
 ## How it works
 
 - [`server/server.py`](server/server.py) opens a loopback TCP listening socket with `bind`, `listen`, and `accept`. It serves the page, upgrades `/ws` to WebSocket, then reads masked text frames and broadcasts `draw` JSON to all connected clients, including the sender. A lock keeps broadcasts in the same order for every client.
-- [`client/index.html`](client/index.html) uses the browser's native WebSocket API and draws only what the server sends back.
+- [`client/index.html`](client/index.html) is the page markup, [`client/style.css`](client/style.css) its styles, and [`client/app.js`](client/app.js) the client logic: it uses the browser's native WebSocket API and draws only what the server sends back. The server serves only these three files.
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md) is the shared client/server contract. Clear and history sync are planned, not implemented. A new or refreshed tab starts blank. The starter is for local demos, not public deployment.
 
 ## Team and planned responsibilities
