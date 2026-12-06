@@ -53,21 +53,30 @@ class Whiteboard:
                 self._broadcast(room, {**event, "preview_id": preview_id}, skip=client)
             elif kind == "preview_end":
                 self._end_preview(client)
+            elif kind == "erase" and history.erase(event["points"], event["width"]):
+                self._sync_room(room)
             elif kind == "undo" and history.undo():
-                self._broadcast(room, {"type": "undo"})
-            elif kind == "redo":
-                stroke = history.redo()
-                if stroke is not None:
-                    self._broadcast(room, stroke)
+                self._sync_room(room)
+            elif kind == "redo" and history.redo():
+                self._sync_room(room)
 
     def _join_room(self, client, room):
         if room not in self._rooms:
             return
         self._end_preview(client)
         self._clients[client] = room
+        self._send_history(client, room, self._rooms[room].strokes)
+
+    def _sync_room(self, room):
+        strokes = self._rooms[room].strokes
+        for client, joined_room in tuple(self._clients.items()):
+            if joined_room == room:
+                self._send_history(client, room, strokes)
+
+    def _send_history(self, client, room, strokes):
         if not self._send(client, {"type": "sync_start", "room": room}):
             return
-        for stroke in self._rooms[room].strokes:
+        for stroke in strokes:
             if not self._send(client, stroke):
                 return
         self._send(client, {"type": "sync_end", "room": room})

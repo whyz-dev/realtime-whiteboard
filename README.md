@@ -11,7 +11,8 @@ From this repository folder, with Python 3.8 or later installed:
 
 1. Open **http://localhost:8080** in two tabs and select `room-1` in both.
 2. Drag on the canvas in one tab. Both tabs see the preview as you move; the stroke enters history only when you release the pointer.
-3. Use **Undo** and **Redo** from either tab. Switch one tab to `room-2` to see that its canvas is independent, then switch back to replay `room-1`.
+3. Toggle **Eraser** and click or drag across a stroke. Releasing removes the entire touched stroke. If one drag touches several strokes, **Undo** and **Redo** restore or remove the group together.
+4. Switch one tab to `room-2` to see that its canvas is independent, then switch back to replay `room-1`.
 
 History stays in memory when everyone leaves a room. Press `Ctrl+C` to stop the server; restarting it resets both rooms.
 
@@ -24,7 +25,7 @@ If port 8080 is in use, run `make run PORT=8765` or add `--port 8765` to the Pyt
   - [`server/controller.py`](server/controller.py) routes each request: it serves the client files, checks Host and Origin, upgrades `/ws` to WebSocket, and passes messages to the whiteboard.
   - [`server/protocol/`](server/protocol/) holds the transport protocols: HTTP request parsing and WebSocket handshake, framing, ping and close. They know nothing about the whiteboard.
   - [`server/messages.py`](server/messages.py) validates and encodes the JSON messages defined in [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
-  - [`server/whiteboard.py`](server/whiteboard.py) tracks room membership, replays history on join, and broadcasts room events in order. [`server/history.py`](server/history.py) holds the two stroke lists behind undo and redo.
+  - [`server/whiteboard.py`](server/whiteboard.py) tracks room membership, replays history on join, and broadcasts room events in order. [`server/history.py`](server/history.py) holds the room's applied and undone actions.
 - [`client/index.html`](client/index.html) is the markup, [`client/style.css`](client/style.css) the styles, and [`client/app.js`](client/app.js) the browser logic. The client keeps its temporary preview separate from the confirmed strokes it receives from the server.
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md) defines the messages shared by both sides. The starter is for small demos, not public deployment.
 

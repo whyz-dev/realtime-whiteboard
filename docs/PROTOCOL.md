@@ -15,10 +15,11 @@ This is the contract for rooms and live stroke previews. The browser and server 
 | Server → client | `{"type":"rooms","rooms":["room-1","room-2"]}` | Fixed list offered after connecting. |
 | Client → server | `{"type":"join","room":"room-1"}` | Select or switch to a known room. |
 | Server → client | `{"type":"sync_start","room":"room-1"}` | Clear the local canvas and begin reading the room's visible history. |
-| Both ways | See `stroke` below | Client submits a completed drag. Server sends a stroke for live drawing, redo, or history replay. |
-| Server → client | `{"type":"sync_end","room":"room-1"}` | Replay finished; drawing and history controls can be used. |
-| Both ways | `{"type":"undo"}` | Client requests undo. Server tells the room to remove its most recent visible stroke. |
-| Client → server | `{"type":"redo"}` | Restore the most recently undone stroke. The server broadcasts it as `stroke`. |
+| Both ways | See `stroke` below | Client submits a completed pen drag. Server sends a stroke for live drawing or history replay. |
+| Server → client | `{"type":"sync_end","room":"room-1"}` | Replay finished. |
+| Client → server | `{"type":"erase","points":[[100,100]],"width":12}` | Remove every visible stroke touched by the completed eraser gesture. |
+| Client → server | `{"type":"undo"}` | Undo the room's most recent drawing or erasing action. |
+| Client → server | `{"type":"redo"}` | Reapply the most recently undone action. |
 | Both ways | `{"type":"preview_start"}` | Begin an unfinished drag. The server adds a `preview_id` for other clients. |
 | Both ways | `{"type":"preview","points":[[100,100],[110,104]],"color":"#000000","width":3}` | Replace the previous preview with the full bounded snapshot. The server adds the same `preview_id`. |
 | Both ways | `{"type":"preview_end"}` | Discard an unfinished drag. The server adds the `preview_id` being removed. |
@@ -42,13 +43,14 @@ A `stroke` describes one completed drag:
 
 - The drawing tab previews locally without waiting for the server. As the pointer moves, it sends a snapshot at most about 30 times per second. Holding still does not send ongoing updates.
 - The server assigns each drag a `preview_id` and relays preview messages only to other tabs in the room. Receivers only render snapshots for IDs they saw start. A tab joining mid-drag therefore waits for the finished stroke.
-- On release, the server broadcasts the finished `stroke` with its `preview_id` so other tabs can replace the temporary preview. The ID is not stored in history. Cancelling, switching rooms, or disconnecting instead broadcasts `preview_end`. Previews never enter room history.
+- On release, the server broadcasts the finished `stroke` with its `preview_id` so other tabs can replace the temporary preview. The ID is not stored in history. Cancelling, switching rooms, or disconnecting instead broadcasts `preview_end`. Previews never enter room history. Erasing only shows a local guide; it sends no preview messages.
 
 ## Room history and ordering
 
-- Each room has a list of visible strokes and a stack of undone strokes. Undo moves the last visible stroke to the redo stack. Redo moves the top of that stack back to the visible list. Submitting a new stroke clears the redo stack.
+- Each room keeps a list of applied actions and a stack of undone actions. One pen drag or one successful erase is one action. Undo and Redo move actions between the two lists. A new action clears the redo stack.
+- `erase` accepts 1–256 points (one point is a click or tap) and the same width range as a pen stroke. It removes whole strokes whose paths overlap the eraser, counting the radii of both tools. Missing every stroke does not add to history. Undo restores all strokes from that erase in their original drawing order; Redo removes the same group again.
 - History belongs to the room, not to individual users. It survives an empty room but is only kept in memory, so restarting the server resets it.
-- Joining sends `sync_start`, one `stroke` message per visible stroke (oldest first), then `sync_end`. Replay uses multiple messages so the full history does not have to fit in one WebSocket frame. Room events do not interleave with this replay for the joining client.
+- Joining sends `sync_start`, one `stroke` message per visible stroke (oldest first), then `sync_end`. After a successful erase, undo, or redo, the server sends the same replay to everyone in the room. Room events do not interleave with a replay. Clients ignore replays for a room they are leaving.
 - Committed stroke and history events go only to clients in that room, in server order, including the sender. Before joining, drawing and history commands have no effect. An unknown room, invalid message, or undo/redo with nothing to move has no effect.
 
 The draw-only `draw` and planned `clear` messages are not part of this version.
