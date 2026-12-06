@@ -6,7 +6,16 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <h1>Realtime Whiteboard</h1>
+<label for="room">Room</label>
+<select id="room" disabled>
+  <option value="" disabled selected>Select a room</option>
+</select>
+<button id="undo" type="button" disabled>Undo</button>
+<button id="redo" type="button" disabled>Redo</button>
 <p id="status" role="status">Connecting…</p>
-<canvas width="1280" height="720" aria-label="Shared drawing canvas"></canvas>
+<div class="board">
+  <canvas id="drawing" width="1280" height="720" aria-label="Shared drawing canvas"></canvas>
+  <canvas id="preview" width="1280" height="720" aria-hidden="true"></canvas>
+</div>
 <script src="/app.js"></script>
 </html>
