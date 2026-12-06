@@ -6,6 +6,7 @@ const roomPicker = document.querySelector('#room');
 const brushColor = document.querySelector('#color');
 const brushWidth = document.querySelector('#width');
 const widthValue = document.querySelector('#width-value');
+const eraser = document.querySelector('#eraser');
 const undo = document.querySelector('#undo');
 const redo = document.querySelector('#redo');
 const statusLabel = document.querySelector('#status');
@@ -46,6 +47,9 @@ function updateWidthValue() {
 }
 brushWidth.addEventListener('input', updateWidthValue);
 window.addEventListener('pageshow', () => requestAnimationFrame(updateWidthValue));
+eraser.addEventListener('click', () => {
+  eraser.setAttribute('aria-pressed', String(eraser.getAttribute('aria-pressed') !== 'true'));
+});
 undo.addEventListener('click', () => send({ type: 'undo' }));
 redo.addEventListener('click', () => send({ type: 'redo' }));
 
@@ -119,7 +123,22 @@ function paintPreviews() {
   for (const stroke of remotePreviews.values()) {
     if (stroke !== null) paintStroke(previewInk, stroke);
   }
-  if (draft && draft.points.length > 1) paintStroke(previewInk, draft);
+  if (!draft) return;
+  if (draft.erasing) paintEraserGuide();
+  else if (draft.points.length > 1) paintStroke(previewInk, draft);
+}
+
+function paintEraserGuide() {
+  const { points, width } = draft;
+  const color = '#64748b80';
+  if (points.length > 1) {
+    paintStroke(previewInk, { points, width, color });
+  } else {
+    previewInk.beginPath();
+    previewInk.arc(...points[0], width / 2, 0, 2 * Math.PI);
+    previewInk.fillStyle = color;
+    previewInk.fill();
+  }
 }
 
 function canvasPoint(event) {
@@ -166,27 +185,30 @@ preview.addEventListener('pointerdown', (event) => {
     points: [canvasPoint(event)],
     color: brushColor.value,
     width: brushWidth.valueAsNumber,
+    erasing: eraser.getAttribute('aria-pressed') === 'true',
   };
   preview.setPointerCapture(event.pointerId);
-  send({ type: 'preview_start' });
+  if (draft.erasing) paintPreviews();
+  else send({ type: 'preview_start' });
 });
 preview.addEventListener('pointermove', (event) => {
   if (event.pointerId !== draft?.pointerId || !appendPoint(canvasPoint(event))) return;
   paintPreviews();
-  schedulePreview();
+  if (!draft.erasing) schedulePreview();
 });
 preview.addEventListener('pointerup', (event) => {
   if (event.pointerId !== draft?.pointerId) return;
   appendPoint(canvasPoint(event));
-  const { points, color, width } = draft;
+  const { points, color, width, erasing } = draft;
   clearDraft();
-  if (points.length > 1) send({ type: 'stroke', points, color, width });
+  if (erasing) send({ type: 'erase', points, width });
+  else if (points.length > 1) send({ type: 'stroke', points, color, width });
   else send({ type: 'preview_end' });
 });
 for (const name of ['pointercancel', 'lostpointercapture']) {
   preview.addEventListener(name, (event) => {
     if (event.pointerId !== draft?.pointerId) return;
+    if (!draft.erasing) send({ type: 'preview_end' });
     clearDraft();
-    send({ type: 'preview_end' });
   });
 }

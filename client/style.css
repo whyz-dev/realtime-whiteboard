@@ -7,6 +7,7 @@ body { font-family: system-ui, sans-serif; margin: 1rem; }
 #color { width: 2rem; height: 1.75rem; padding: 2px; cursor: pointer; }
 #width { width: 6rem; margin: 0; }
 #width-value { min-width: 5ch; font-variant-numeric: tabular-nums; }
+#eraser[aria-pressed="true"] { background: #dbeafe; border-color: #93c5fd; }
 .board { position: relative; max-width: 1280px; outline: 1px solid #888; background: white; }
 .board canvas { display: block; width: 100%; height: auto; }
 #preview { position: absolute; inset: 0; touch-action: none; }
