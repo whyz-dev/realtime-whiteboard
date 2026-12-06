@@ -41,9 +41,11 @@ roomPicker.addEventListener('change', () => {
   statusLabel.textContent = `Joining ${roomPicker.value}…`;
   send({ type: 'join', room: roomPicker.value });
 });
-brushWidth.addEventListener('input', () => {
+function updateWidthValue() {
   widthValue.value = `${brushWidth.value} px`;
-});
+}
+brushWidth.addEventListener('input', updateWidthValue);
+window.addEventListener('pageshow', () => requestAnimationFrame(updateWidthValue));
 undo.addEventListener('click', () => send({ type: 'undo' }));
 redo.addEventListener('click', () => send({ type: 'redo' }));
 
