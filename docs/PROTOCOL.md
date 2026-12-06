@@ -1,12 +1,16 @@
 # Collaborative Whiteboard Protocol
 
+The `bare-bones` starter implements live `draw` broadcasts only. `clear` and
+`sync` describe planned behavior; the starter does not store drawing history.
+
 ## 1. Connection
 
 - Transport: TCP
 - Protocol: WebSocket (RFC 6455)
-- Address: ws://localhost:8080
+- Default address: `ws://localhost:8080/ws` (open the page at `http://localhost:8080/`). Both use the same port.
 - Message format: UTF-8 JSON
 - Each WebSocket message contains one JSON object.
+- Starter limit: one unfragmented text frame per message, at most 4096 bytes.
 
 ## 2. Canvas
 
@@ -23,6 +27,9 @@
 | sync  | Server → Client | Send drawing history |
 
 ### draw
+
+Coordinates are integer canvas pixels (`0–1279` horizontally, `0–719` vertically).
+The starter accepts `#RRGGBB` colors and integer widths from 1 to 32 pixels.
 
 ```json
 {
