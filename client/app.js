@@ -59,6 +59,7 @@ socket.addEventListener('message', ({ data }) => {
   switch (event.type) {
     case 'rooms':
       for (const name of event.rooms) roomPicker.add(new Option(name, name));
+      roomPicker.value = ''; // A new connection has not joined a room.
       statusLabel.textContent = 'Select a room.';
       updateControls();
       break;
