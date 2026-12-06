@@ -10,7 +10,7 @@ From this repository folder, with Python 3.8 or later installed:
 - **Windows:** `py -3 server/server.py` in PowerShell or Command Prompt (or `python server/server.py` if it runs Python 3). No Make needed.
 
 1. Open **http://localhost:8080** in two tabs and select `room-1` in both.
-2. Drag on the canvas in one tab. Only that tab sees the preview; both see the completed stroke when you release the pointer.
+2. Drag on the canvas in one tab. Both tabs see the preview as you move; the stroke enters history only when you release the pointer.
 3. Use **Undo** and **Redo** from either tab. Switch one tab to `room-2` to see that its canvas is independent, then switch back to replay `room-1`.
 
 History stays in memory when everyone leaves a room. Press `Ctrl+C` to stop the server; restarting it resets both rooms.
@@ -27,10 +27,6 @@ If port 8080 is in use, run `make run PORT=8765` or add `--port 8765` to the Pyt
   - [`server/whiteboard.py`](server/whiteboard.py) tracks room membership, replays history on join, and broadcasts room events in order. [`server/history.py`](server/history.py) holds the two stroke lists behind undo and redo.
 - [`client/index.html`](client/index.html) is the markup, [`client/style.css`](client/style.css) the styles, and [`client/app.js`](client/app.js) the browser logic. The client keeps its temporary preview separate from the confirmed strokes it receives from the server.
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md) defines the messages shared by both sides. The starter is for small demos, not public deployment.
-
-## Tests
-
-Run `python3 -m unittest discover -s server` (Windows: `py -3 -m unittest discover -s server`) to check history, room isolation, join replay, and stroke validation.
 
 ## Team and planned responsibilities
 

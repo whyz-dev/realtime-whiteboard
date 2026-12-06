@@ -1,7 +1,7 @@
 // Team: TODO add names. Planned split: browser/canvas and server/networking.
 const drawing = document.querySelector('#drawing').getContext('2d');
 const preview = document.querySelector('#preview');
-const draftInk = preview.getContext('2d');
+const previewInk = preview.getContext('2d');
 const roomPicker = document.querySelector('#room');
 const undo = document.querySelector('#undo');
 const redo = document.querySelector('#redo');
@@ -9,12 +9,15 @@ const statusLabel = document.querySelector('#status');
 const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
 const socket = new WebSocket(`${wsProtocol}//${location.host}/ws`);
 const MAX_STROKE_POINTS = 256; // See docs/PROTOCOL.md.
+const PREVIEW_INTERVAL_MS = 34; // At most about 30 updates per second.
 
 let room = null;
 let joining = false;
 let replaying = false;
 const strokes = []; // Visible strokes confirmed by the server.
+const remotePreviews = new Map(); // preview_id -> latest snapshot, or null before the first update
 let draft = null;
+let previewTimer = null;
 
 function send(message) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
@@ -29,7 +32,8 @@ function updateControls() {
 roomPicker.addEventListener('change', () => {
   room = null;
   joining = true;
-  cancelDraft();
+  remotePreviews.clear();
+  clearDraft();
   updateControls();
   statusLabel.textContent = `Joining ${roomPicker.value}…`;
   send({ type: 'join', room: roomPicker.value });
@@ -39,7 +43,8 @@ redo.addEventListener('click', () => send({ type: 'redo' }));
 
 socket.addEventListener('close', () => {
   room = null;
-  cancelDraft();
+  remotePreviews.clear();
+  clearDraft();
   updateControls();
   statusLabel.textContent = 'Disconnected. Reload to reconnect.';
 });
@@ -61,7 +66,21 @@ socket.addEventListener('message', ({ data }) => {
       if (replaying || room !== null) {
         strokes.push(event);
         paintStroke(drawing, event);
+        if (remotePreviews.delete(event.preview_id)) paintPreviews();
       }
+      break;
+    case 'preview_start':
+      if (room !== null) remotePreviews.set(event.preview_id, null);
+      break;
+    case 'preview':
+      // A tab that joined mid-drag did not see preview_start for this ID.
+      if (remotePreviews.has(event.preview_id)) {
+        remotePreviews.set(event.preview_id, event);
+        paintPreviews();
+      }
+      break;
+    case 'preview_end':
+      if (remotePreviews.delete(event.preview_id)) paintPreviews();
       break;
     case 'sync_end':
       replaying = false;
@@ -94,6 +113,14 @@ function paintStroke(ctx, { points, color, width }) {
   ctx.stroke();
 }
 
+function paintPreviews() {
+  clear(previewInk);
+  for (const stroke of remotePreviews.values()) {
+    if (stroke !== null) paintStroke(previewInk, stroke);
+  }
+  if (draft && draft.points.length > 1) paintStroke(previewInk, draft);
+}
+
 function canvasPoint(event) {
   const rect = preview.getBoundingClientRect();
   const x = Math.floor((event.clientX - rect.left) * preview.width / rect.width);
@@ -106,39 +133,54 @@ function canvasPoint(event) {
 
 function appendPoint(point) {
   const previous = draft.points[draft.points.length - 1];
-  if (point[0] === previous[0] && point[1] === previous[1]) return;
+  if (point[0] === previous[0] && point[1] === previous[1]) return false;
   draft.points.push(point);
   if (draft.points.length > MAX_STROKE_POINTS) {
     // Thin a long drag while retaining its first and most recent points.
     draft.points = draft.points.filter((_, index) => index % 2 === 0);
   }
+  return true;
 }
 
-function cancelDraft() {
+function schedulePreview() {
+  if (previewTimer !== null) return;
+  previewTimer = setTimeout(() => {
+    previewTimer = null;
+    const { points, color, width } = draft;
+    send({ type: 'preview', points, color, width });
+  }, PREVIEW_INTERVAL_MS);
+}
+
+function clearDraft() {
+  clearTimeout(previewTimer);
+  previewTimer = null;
   draft = null;
-  clear(draftInk);
+  paintPreviews();
 }
 
 preview.addEventListener('pointerdown', (event) => {
   if (room === null || draft !== null || event.button !== 0) return;
   draft = { pointerId: event.pointerId, points: [canvasPoint(event)], color: '#000000', width: 3 };
   preview.setPointerCapture(event.pointerId);
+  send({ type: 'preview_start' });
 });
 preview.addEventListener('pointermove', (event) => {
-  if (event.pointerId !== draft?.pointerId) return;
-  appendPoint(canvasPoint(event));
-  clear(draftInk);
-  paintStroke(draftInk, draft);
+  if (event.pointerId !== draft?.pointerId || !appendPoint(canvasPoint(event))) return;
+  paintPreviews();
+  schedulePreview();
 });
 preview.addEventListener('pointerup', (event) => {
   if (event.pointerId !== draft?.pointerId) return;
   appendPoint(canvasPoint(event));
   const { points, color, width } = draft;
-  cancelDraft();
+  clearDraft();
   if (points.length > 1) send({ type: 'stroke', points, color, width });
+  else send({ type: 'preview_end' });
 });
 for (const name of ['pointercancel', 'lostpointercapture']) {
   preview.addEventListener(name, (event) => {
-    if (event.pointerId === draft?.pointerId) cancelDraft();
+    if (event.pointerId !== draft?.pointerId) return;
+    clearDraft();
+    send({ type: 'preview_end' });
   });
 }
