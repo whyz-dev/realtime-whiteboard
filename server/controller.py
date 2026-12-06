@@ -81,12 +81,12 @@ class Controller:
 
     def _run_session(self, ws):
         client = WebSocketClient(ws)
-        self._board.join(client)
+        self._board.connect(client)
         try:
             while (text := ws.receive_text()) is not None:
                 event = parse_message(text)
                 if event is not None:  # Invalid messages are ignored.
-                    self._board.handle(event)
+                    self._board.handle(client, event)
         except (EOFError, OSError):
             pass
         except ValueError:
