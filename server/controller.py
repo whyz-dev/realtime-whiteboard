@@ -33,7 +33,11 @@ class WebSocketClient:
 class Controller:
     def __init__(self, board, port):
         self._board = board
-        self._local_hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
+        self._origins_by_host = {
+            f"localhost:{port}": f"http://localhost:{port}",
+            f"127.0.0.1:{port}": f"http://127.0.0.1:{port}",
+            "test.cacti9.com": "https://test.cacti9.com",  # HTTPS terminates at Caddy.
+        }
 
     def handle_connection(self, conn):
         """Serve one accepted TCP connection until it closes."""
@@ -53,12 +57,13 @@ class Controller:
     def _route(self, conn, request):
         """Answer a plain HTTP request, or accept the upgrade and return True."""
         host = request.headers.get("host", "")
+        expected_origin = self._origins_by_host.get(host)
         if (
             request.method != "GET"
             or request.version != "HTTP/1.1"
-            or host not in self._local_hosts
+            or expected_origin is None
         ):
-            raise ValueError("Expected a local HTTP/1.1 GET")
+            raise ValueError("Expected an HTTP/1.1 GET for a configured host")
         if request.path in STATIC_FILES:
             name, content_type = STATIC_FILES[request.path]
             body = (CLIENT_DIR / name).read_bytes()
@@ -68,7 +73,7 @@ class Controller:
             http.send_response(conn, "404 Not Found")
             return False
         origin = request.headers.get("origin")
-        if origin is not None and origin != f"http://{host}":
+        if origin is not None and origin != expected_origin:
             http.send_response(conn, "403 Forbidden")
             return False
         websocket.accept_handshake(conn, request.headers)
