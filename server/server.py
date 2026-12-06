@@ -12,6 +12,7 @@ Layout:
 
 # Team: TODO add names. Planned split: server/networking and browser/canvas.
 import argparse
+import os
 import socket
 from threading import Thread
 
@@ -35,6 +36,8 @@ def main():
     controller = Controller(Whiteboard(), args.port)
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        if os.name != "nt":
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             listener.bind(("127.0.0.1", args.port))
             listener.listen()
