@@ -1,0 +1,4 @@
+body { font-family: system-ui, sans-serif; margin: 1rem; }
+.board { position: relative; max-width: 1280px; outline: 1px solid #888; background: white; }
+.board canvas { display: block; width: 100%; height: auto; }
+#preview { position: absolute; inset: 0; touch-action: none; }
