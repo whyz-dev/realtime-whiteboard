@@ -23,8 +23,8 @@ This is the contract for rooms and live stroke previews. The browser and server 
 | Client → server | `{"type":"erase","points":[[100,100]],"width":12}` | Remove every visible stroke touched by the completed eraser gesture. |
 | Client → server | `{"type":"undo"}` | Undo the room's most recent drawing or erasing action. |
 | Client → server | `{"type":"redo"}` | Reapply the most recently undone action. |
-| Both ways | `{"type":"preview_start"}` | Begin an unfinished drag. The server adds a `preview_id` for other clients. |
-| Both ways | `{"type":"preview","points":[[100,100],[110,104]],"color":"#000000","width":3}` | Replace the previous preview with the full bounded snapshot. The server adds the same `preview_id`. |
+| Both ways | `{"type":"preview_start","color":"#000000","width":3}` | Begin an unfinished drag with its brush settings. The server adds a `preview_id` for other clients. |
+| Both ways | `{"type":"preview_points","points":[[100,100],[110,104]]}` | Append 1–256 new points to the preview. The server adds the same `preview_id`. |
 | Both ways | `{"type":"preview_end"}` | Discard an unfinished drag. The server adds the `preview_id` being removed. |
 
 A `stroke` describes one completed drag:
@@ -44,8 +44,8 @@ A `stroke` describes one completed drag:
 
 ## Live previews
 
-- The drawing tab previews locally without waiting for the server. As the pointer moves, it sends a snapshot of at most 256 points about 30 times per second at most. The snapshot may omit points that the completed stroke keeps. Holding still does not send ongoing updates.
-- The server assigns each drag a `preview_id` and relays preview messages only to other tabs in the room. Receivers only render snapshots for IDs they saw start. A tab joining mid-drag therefore waits for the finished stroke.
+- The drawing tab previews locally without waiting for the server. As the pointer moves, it sends only new points in batches, at most about 30 times per second. Holding still sends no updates once pending points are sent.
+- The server assigns each drag a `preview_id` and relays previews only to other tabs in the room. Receivers append points in order for IDs they saw start, up to the same 4096-point cap as a finished stroke. A tab joining mid-drag still waits for the finished stroke.
 - On release, the server includes the `preview_id` in `stroke` (short) or `stroke_begin` (long) so other tabs can replace the temporary preview once the stroke is complete. The ID is not stored in history. Cancelling, switching rooms, or disconnecting instead broadcasts `preview_end`. Previews never enter room history. Erasing only shows a local guide; it sends no preview messages.
 
 ## Room history and ordering
