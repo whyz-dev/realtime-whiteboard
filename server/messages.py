@@ -25,11 +25,11 @@ def parse_message(text):
     kind = message.get("type")
     if kind == "join" and isinstance(message.get("room"), str):
         return {"type": "join", "room": message["room"]}
-    if kind in ("undo", "redo", "preview_start", "preview_end", "stroke_end"):
+    if kind in ("undo", "redo", "preview_end", "stroke_end"):
         return {"type": kind}
-    if kind == "stroke_begin":
+    if kind in ("stroke_begin", "preview_start"):
         return _parse_brush(message, kind)
-    if kind in ("stroke", "preview", "erase", "stroke_points"):
+    if kind in ("stroke", "erase", "stroke_points", "preview_points"):
         return _parse_path(message, kind)
     return None
 
@@ -90,7 +90,7 @@ class StrokeUpload:
 
 def _parse_path(message, kind):
     points = message.get("points")
-    min_points = 2 if kind in ("stroke", "preview") else 1
+    min_points = 2 if kind == "stroke" else 1
     if not isinstance(points, list) or not min_points <= len(points) <= MAX_BATCH_POINTS:
         return None
     for point in points:
@@ -101,7 +101,7 @@ def _parse_path(message, kind):
             return None
         if type(y) is not int or not 0 <= y < CANVAS_HEIGHT:
             return None
-    if kind == "stroke_points":
+    if kind in ("stroke_points", "preview_points"):
         return {"type": kind, "points": points}
     event = _parse_brush(message, kind)
     if event is not None:

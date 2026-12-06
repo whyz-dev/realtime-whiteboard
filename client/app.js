@@ -20,7 +20,7 @@ let room = null;
 let joining = false;
 let replaying = false;
 let incomingStroke = null;
-const remotePreviews = new Map(); // preview_id -> latest snapshot, or null before the first update
+const remotePreviews = new Map(); // preview_id -> points and brush settings
 let draft = null;
 let previewTimer = null;
 
@@ -110,15 +110,19 @@ socket.addEventListener('message', ({ data }) => {
       incomingStroke = null;
       break;
     case 'preview_start':
-      if (room !== null) remotePreviews.set(event.preview_id, null);
+      if (room !== null) {
+        remotePreviews.set(event.preview_id, { points: [], color: event.color, width: event.width });
+      }
       break;
-    case 'preview':
+    case 'preview_points': {
       // A tab that joined mid-drag did not see preview_start for this ID.
-      if (remotePreviews.has(event.preview_id)) {
-        remotePreviews.set(event.preview_id, event);
+      const stroke = remotePreviews.get(event.preview_id);
+      if (stroke && stroke.points.length < MAX_STROKE_POINTS) {
+        stroke.points.push(...event.points.slice(0, MAX_STROKE_POINTS - stroke.points.length));
         paintPreviews();
       }
       break;
+    }
     case 'preview_end':
       if (remotePreviews.delete(event.preview_id)) paintPreviews();
       break;
@@ -150,7 +154,7 @@ function paintStroke(ctx, { points, color, width }) {
 function paintPreviews() {
   clear(previewInk);
   for (const stroke of remotePreviews.values()) {
-    if (stroke !== null) paintStroke(previewInk, stroke);
+    if (stroke.points.length > 1) paintStroke(previewInk, stroke);
   }
   if (!draft) return;
   if (draft.erasing) paintEraserGuide();
@@ -197,19 +201,15 @@ function appendPoint(point) {
   return true;
 }
 
-function previewPoints(points) {
-  if (points.length <= MAX_BATCH_POINTS) return points;
-  // Sample evenly for the preview without changing the stored pen points.
-  const step = (points.length - 1) / (MAX_BATCH_POINTS - 1);
-  return Array.from({ length: MAX_BATCH_POINTS }, (_, index) => points[Math.round(index * step)]);
-}
-
 function schedulePreview() {
   if (previewTimer !== null) return;
   previewTimer = setTimeout(() => {
     previewTimer = null;
-    const { points, color, width } = draft;
-    send({ type: 'preview', points: previewPoints(points), color, width });
+    const { points, previewSent } = draft;
+    const batch = points.slice(previewSent, previewSent + MAX_BATCH_POINTS);
+    send({ type: 'preview_points', points: batch });
+    draft.previewSent += batch.length;
+    if (draft.previewSent < points.length) schedulePreview();
   }, PREVIEW_INTERVAL_MS);
 }
 
@@ -226,13 +226,14 @@ preview.addEventListener('pointerdown', (event) => {
   draft = {
     pointerId: event.pointerId,
     points: [canvasPoint(event)],
+    previewSent: 0,
     color: brushColor.value,
     width: brushWidth.valueAsNumber,
     erasing: eraser.getAttribute('aria-pressed') === 'true',
   };
   preview.setPointerCapture(event.pointerId);
   if (draft.erasing) paintPreviews();
-  else send({ type: 'preview_start' });
+  else send({ type: 'preview_start', color: draft.color, width: draft.width });
 });
 preview.addEventListener('pointermove', (event) => {
   if (event.pointerId !== draft?.pointerId || !appendPoint(canvasPoint(event))) return;

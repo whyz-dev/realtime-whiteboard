@@ -47,8 +47,8 @@ class Whiteboard:
                     event = {**event, "preview_id": active[1]}
                 self._broadcast(room, event)
             elif kind == "preview_start":
-                self._start_preview(client, room)
-            elif kind == "preview" and client in self._previews:
+                self._start_preview(client, room, event)
+            elif kind == "preview_points" and client in self._previews:
                 _, preview_id = self._previews[client]
                 self._broadcast(room, {**event, "preview_id": preview_id}, skip=client)
             elif kind == "preview_end":
@@ -81,13 +81,13 @@ class Whiteboard:
                 return
         self._send(client, {"type": "sync_end", "room": room})
 
-    def _start_preview(self, client, room):
+    def _start_preview(self, client, room, event):
         if client in self._previews:
             return
         preview_id = self._next_preview_id
         self._next_preview_id += 1
         self._previews[client] = (room, preview_id)
-        self._broadcast(room, {"type": "preview_start", "preview_id": preview_id}, skip=client)
+        self._broadcast(room, {**event, "preview_id": preview_id}, skip=client)
 
     def _end_preview(self, client):
         active = self._previews.pop(client, None)
