@@ -24,9 +24,9 @@ def parse_message(text):
     kind = message.get("type")
     if kind == "join" and isinstance(message.get("room"), str):
         return {"type": "join", "room": message["room"]}
-    if kind in ("undo", "redo"):
+    if kind in ("undo", "redo", "preview_start", "preview_end"):
         return {"type": kind}
-    if kind == "stroke":
+    if kind in ("stroke", "preview"):
         return _parse_stroke(message)
     return None
 
@@ -53,4 +53,4 @@ def _parse_stroke(message):
         return None
     if not isinstance(color, str) or not COLOR_PATTERN.fullmatch(color):
         return None
-    return {"type": "stroke", "points": points, "color": color, "width": width}
+    return {"type": message["type"], "points": points, "color": color, "width": width}
