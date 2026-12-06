@@ -3,7 +3,7 @@
 from contextlib import suppress
 from pathlib import Path
 
-from messages import encode_message, parse_message
+from messages import StrokeUpload, encode_message, parse_message, wire_messages
 from protocol import http, websocket
 
 CLIENT_DIR = Path(__file__).resolve().parents[1] / "client"
@@ -24,7 +24,8 @@ class WebSocketClient:
         self._ws = ws
 
     def send(self, event):
-        self._ws.send_text(encode_message(event))
+        for message in wire_messages(event):
+            self._ws.send_text(encode_message(message))
 
     def disconnect(self):
         self._ws.abort()
@@ -81,11 +82,12 @@ class Controller:
 
     def _run_session(self, ws):
         client = WebSocketClient(ws)
+        upload = StrokeUpload()
         self._board.connect(client)
         try:
             while (text := ws.receive_text()) is not None:
-                event = parse_message(text)
-                if event is not None:  # Invalid messages are ignored.
+                event = upload.accept(parse_message(text))
+                if event is not None:
                     self._board.handle(client, event)
         except (EOFError, OSError):
             pass
