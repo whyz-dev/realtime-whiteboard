@@ -84,11 +84,11 @@ class ConnectionHandler:
 
     def _run_session(self, ws):
         client = WebSocketClient(ws)
-        upload = StrokeUpload()
+        stroke_upload = StrokeUpload()
         self._room_manager.connect(client)
         try:
             while (text := ws.receive_text()) is not None:
-                event = upload.accept(parse_message(text))
+                event = stroke_upload.consume_event(parse_message(text))
                 if event is not None:
                     self._room_manager.handle(client, event)
         except (EOFError, OSError):
