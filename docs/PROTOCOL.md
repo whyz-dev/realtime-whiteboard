@@ -10,22 +10,49 @@ This is the contract for rooms and live stroke previews. The browser and server 
 
 ## Messages
 
-| Direction | Example | Meaning |
-|---|---|---|
-| Server → client | `{"type":"rooms","rooms":["room-1","room-2"]}` | Fixed list offered after connecting. |
-| Client → server | `{"type":"join","room":"room-1"}` | Select or switch to a known room. |
-| Server → client | `{"type":"sync_start","room":"room-1"}` | Clear the local canvas and begin reading the room's visible history. |
-| Both ways | See `stroke` below | Send a completed pen stroke with up to 256 points. |
-| Both ways | `{"type":"stroke_begin","color":"#000000","width":3}` | Start sending one completed long pen stroke. |
-| Both ways | `{"type":"stroke_points","points":[[100,100],[110,104]]}` | Append a batch of 1–256 points to that stroke. |
-| Both ways | `{"type":"stroke_end"}` | Finish the stroke. Only now is it saved or drawn on the confirmed canvas. |
-| Server → client | `{"type":"sync_end","room":"room-1"}` | Replay finished. |
-| Client → server | `{"type":"erase","points":[[100,100]],"width":12}` | Remove every visible stroke touched by the completed eraser gesture. |
-| Client → server | `{"type":"undo"}` | Undo the room's most recent drawing or erasing action. |
-| Client → server | `{"type":"redo"}` | Reapply the most recently undone action. |
-| Both ways | `{"type":"preview_start","color":"#000000","width":3}` | Begin an unfinished drag with its brush settings. The server adds a `preview_id` for other clients. |
-| Both ways | `{"type":"preview_points","points":[[100,100],[110,104]]}` | Append 1–256 new points to the preview. The server adds the same `preview_id`. |
-| Both ways | `{"type":"preview_end"}` | Discard an unfinished drag. The server adds the `preview_id` being removed. |
+Every message has a `type`. The other fields of each type are listed below. `points` is a list of `[x, y]` pairs, `color` is `#RRGGBB`, and `width` is an integer `1–32`.
+
+### Rooms
+
+| Type | Direction | Fields | Meaning |
+|---|---|---|---|
+| `rooms` | Server → client | `rooms`: list of room names | Fixed list offered after connecting. |
+| `join` | Client → server | `room`: room name | Select or switch to a known room. |
+| `sync_start` | Server → client | `room` | Clear the local canvas and begin reading the room's visible history. |
+| `sync_end` | Server → client | `room` | Replay finished. |
+
+Example: `{"type":"join","room":"room-1"}`
+
+### Strokes
+
+| Type | Direction | Fields | Meaning |
+|---|---|---|---|
+| `stroke` | Both ways | `points` (2–256), `color`, `width`; from the server also `preview_id` | Send a completed pen stroke with up to 256 points. |
+| `stroke_begin` | Both ways | `color`, `width`; from the server also `preview_id` | Start sending one completed long pen stroke. |
+| `stroke_points` | Both ways | `points` (1–256) | Append a batch of points to that stroke. |
+| `stroke_end` | Both ways | none | Finish the stroke. Only now is it saved or drawn on the confirmed canvas. |
+
+Example: `{"type":"stroke_points","points":[[100,100],[110,104]]}`
+
+### Erasing and history
+
+| Type | Direction | Fields | Meaning |
+|---|---|---|---|
+| `erase` | Client → server | `points` (1–256), `width` | Remove every visible stroke touched by the completed eraser gesture. |
+| `undo` | Client → server | none | Undo the room's most recent drawing or erasing action. |
+| `redo` | Client → server | none | Reapply the most recently undone action. |
+
+Example: `{"type":"erase","points":[[100,100]],"width":12}`
+
+### Live previews
+
+| Type | Direction | Fields | Meaning |
+|---|---|---|---|
+| `preview_start` | Both ways | `color`, `width`; from the server also `preview_id` | Begin an unfinished drag with its brush settings. The server adds a `preview_id` for other clients. |
+| `preview_points` | Both ways | `points` (1–256); from the server also `preview_id` | Append new points to the preview. The server adds the same `preview_id`. |
+| `preview_end` | Both ways | none; from the server `preview_id` | Discard an unfinished drag. The server adds the `preview_id` being removed. |
+
+Example: `{"type":"preview_start","color":"#000000","width":3}`
 
 A `stroke` describes one completed drag:
 
