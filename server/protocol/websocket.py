@@ -86,7 +86,8 @@ class WebSocket:
     def __init__(self, conn, stream):
         self._conn = conn
         self._stream = stream  # The same buffered reader used for the HTTP request.
-        self._send_lock = Lock()  # Keeps frames from interleaving on the socket.
+        # A room broadcast and this connection's Pong reply can come from different threads.
+        self._send_lock = Lock()
         self._closed = False
 
     def receive_text(self):
