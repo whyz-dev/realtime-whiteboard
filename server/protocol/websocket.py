@@ -51,7 +51,8 @@ def read_exact(stream, size):
 
 def read_frame(stream):
     """Read one client frame and return (opcode, unmasked payload)."""
-    first, second = read_exact(stream, 2)
+    header = read_exact(stream, 2)
+    first, second = header
     opcode = first & 0x0F
     if (first & 0xF0) != 0x80 or not (second & 0x80):
         raise ValueError("Expected a final, masked frame with no extensions")
@@ -63,21 +64,55 @@ def read_frame(stream):
     if size == 127:
         raise ValueError("64-bit frame lengths are outside the server's limit")
     if size == 126:
-        size = struct.unpack("!H", read_exact(stream, 2))[0]
+        extended_length = read_exact(stream, 2)
+        header += extended_length
+        size = struct.unpack("!H", extended_length)[0]
         if size < 126:
             raise ValueError("Non-minimal frame length")
     if size > MAX_MESSAGE:
         raise ValueError("Frame is too large")
     mask = read_exact(stream, 4)
-    payload = read_exact(stream, size)
-    return opcode, bytes(value ^ mask[i % 4] for i, value in enumerate(payload))
+    masked_payload = read_exact(stream, size)
+    payload = bytes(value ^ mask[i % 4] for i, value in enumerate(masked_payload))
+    _print_frame("read", header, payload, mask)
+    return opcode, payload
 
 
 def encode_frame(opcode, payload):
     # Servers send unmasked frames. Our messages are small enough for 16-bit lengths.
     size = len(payload)
     length = bytes([size]) if size < 126 else b"\x7e" + struct.pack("!H", size)
-    return bytes([0x80 | opcode]) + length + payload
+    header = bytes([0x80 | opcode]) + length
+    _print_frame("encoded", header, payload)
+    return header + payload
+
+
+# just for debugging and demo
+def _print_frame(direction, header, payload, mask=b""):
+    first, second = header[:2]
+    opcode = first & 0x0F
+    names = {OP_TEXT: "text", OP_CLOSE: "close", OP_PING: "ping", OP_PONG: "pong"}
+    flags = f"FIN={first >> 7}, RSV={(first >> 4) & 7:03b}"
+    rows = [
+        ("Field", "Hex", "Interpretation"),
+        ("Header byte 1", f"{first:02x}", f"{flags}, opcode={opcode} ({names.get(opcode, 'unknown')})"),
+        ("Header byte 2", f"{second:02x}", f"MASK={second >> 7}, length field={second & 0x7F}"),
+    ]
+    if len(header) > 2:
+        rows.append(("Extended length", header[2:].hex(" "), f"{len(payload)} payload bytes"))
+    if mask:
+        rows.append(("Masking key", mask.hex(" "), "XOR key for the payload"))
+
+    description = f"{len(payload)} bytes"
+    if opcode == OP_TEXT:
+        text = payload.decode("utf-8", errors="replace")
+        description += f", UTF-8: {text[:60]!r}" + ("..." if len(text) > 60 else "")
+    elif opcode == OP_CLOSE and len(payload) >= 2:
+        description += f", close code {int.from_bytes(payload[:2], 'big')}"
+    rows.append(("Payload", "-", description))
+
+    table = "\n".join(f"{field:<15} | {hex_bytes:<11} | {meaning}" for field, hex_bytes, meaning in rows)
+    print(f"\nWS {direction}:\n{table}\n", flush=True)
 
 
 class WebSocket:

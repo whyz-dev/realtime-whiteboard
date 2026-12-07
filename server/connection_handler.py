@@ -3,7 +3,7 @@
 from contextlib import suppress
 from pathlib import Path
 
-from messages import StrokeUpload, encode_message, parse_message, wire_messages
+from messages import StrokeUpload, encode_message, iter_outgoing_messages, parse_message
 from protocol import http, websocket
 
 CLIENT_DIR = Path(__file__).resolve().parents[1] / "client"
@@ -24,7 +24,7 @@ class WebSocketClient:
         self._ws = ws
 
     def send(self, event):
-        for message in wire_messages(event):
+        for message in iter_outgoing_messages(event):
             # encode message to json
             self._ws.send_text(encode_message(message))
 

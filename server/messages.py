@@ -38,8 +38,8 @@ def encode_message(event):
     return json.dumps(event, separators=(",", ":"))
 
 
-def wire_messages(event):
-    """Fit a completed stroke into bounded messages, without changing history."""
+def iter_outgoing_messages(event):
+    """Yield one message for an event, or several for a long stroke."""
     if event["type"] != "stroke" or len(event["points"]) <= MAX_BATCH_POINTS:
         yield event
         return
