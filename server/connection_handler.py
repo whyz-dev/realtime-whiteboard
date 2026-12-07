@@ -12,6 +12,9 @@ STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/connection.js": ("connection.js", "text/javascript; charset=utf-8"),
+    "/room.js": ("room.js", "text/javascript; charset=utf-8"),
+    "/stroke.js": ("stroke.js", "text/javascript; charset=utf-8"),
 }
 WEBSOCKET_PATH = "/ws"
 REQUEST_TIMEOUT = 5  # Seconds to receive the HTTP request.
