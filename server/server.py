@@ -1,13 +1,13 @@
 """Collaborative whiteboard server (Python standard library only).
 
 Entry point: parses options, listens on loopback, and hands each connection
-to the controller on its own thread.
+to the connection handler on its own thread.
 
 Layout:
   protocol/http.py, protocol/websocket.py  transport protocols (RFC level)
   messages.py                               app messages from docs/PROTOCOL.md
-  whiteboard.py                             business logic
-  controller.py                             routing; connects the layers above
+  room_manager.py                           room membership and broadcasts
+  connection_handler.py                     HTTP routing and WebSocket sessions
 """
 
 # Team: TODO add names. Planned split: server/networking and browser/canvas.
@@ -16,8 +16,8 @@ import os
 import socket
 from threading import Thread
 
-from controller import Controller
-from whiteboard import Whiteboard
+from connection_handler import ConnectionHandler
+from room_manager import RoomManager
 
 DEFAULT_PORT = 8080
 
@@ -33,7 +33,8 @@ def parse_args():
 
 def main():
     parser, args = parse_args()
-    controller = Controller(Whiteboard(), args.port)
+    # All connection workers share this handler and its room manager.
+    handler = ConnectionHandler(RoomManager(), args.port)
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         if os.name != "nt":
@@ -51,7 +52,7 @@ def main():
                     conn, _ = listener.accept()
                 except socket.timeout:
                     continue
-                Thread(target=controller.handle_connection, args=(conn,), daemon=True).start()
+                Thread(target=handler.handle_connection, args=(conn,), daemon=True).start()
         except KeyboardInterrupt:
             print("\nStopped whiteboard server.")
 

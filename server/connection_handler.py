@@ -1,9 +1,9 @@
-"""Controller: route each connection and connect the protocols to the whiteboard."""
+"""Handle connections and pass WebSocket events to the room manager."""
 
 from contextlib import suppress
 from pathlib import Path
 
-from messages import StrokeUpload, encode_message, parse_message, wire_messages
+from messages import StrokeUpload, encode_message, iter_outgoing_messages, parse_message
 from protocol import http, websocket
 
 CLIENT_DIR = Path(__file__).resolve().parents[1] / "client"
@@ -18,22 +18,23 @@ REQUEST_TIMEOUT = 5  # Seconds to receive the HTTP request.
 
 
 class WebSocketClient:
-    """Adapts a WebSocket to the client interface the whiteboard expects."""
+    """Adapts a WebSocket to the client interface the room manager expects."""
 
     def __init__(self, ws):
         self._ws = ws
 
     def send(self, event):
-        for message in wire_messages(event):
+        for message in iter_outgoing_messages(event):
+            # encode message to json
             self._ws.send_text(encode_message(message))
 
     def disconnect(self):
         self._ws.abort()
 
 
-class Controller:
-    def __init__(self, board, port):
-        self._board = board
+class ConnectionHandler:
+    def __init__(self, room_manager, port):
+        self._room_manager = room_manager
         self._origins_by_host = {
             f"localhost:{port}": f"http://localhost:{port}",
             f"127.0.0.1:{port}": f"http://127.0.0.1:{port}",
@@ -47,7 +48,7 @@ class Controller:
             conn.settimeout(REQUEST_TIMEOUT)
             try:
                 request = http.read_request(stream)
-                if not self._route(conn, request):
+                if not self._handle_http_and_pass_on_upgrade(conn, request):
                     return
             except ValueError:
                 http.send_response(conn, "400 Bad Request")
@@ -55,8 +56,9 @@ class Controller:
             conn.settimeout(None)
             self._run_session(websocket.WebSocket(conn, stream))
 
-    def _route(self, conn, request):
+    def _handle_http_and_pass_on_upgrade(self, conn, request):
         """Answer a plain HTTP request, or accept the upgrade and return True."""
+        print(f"{request.method} {request.path} {request.version}\n", flush=True)
         host = request.headers.get("host", "")
         expected_origin = self._origins_by_host.get(host)
         if (
@@ -82,16 +84,16 @@ class Controller:
 
     def _run_session(self, ws):
         client = WebSocketClient(ws)
-        upload = StrokeUpload()
-        self._board.connect(client)
+        stroke_upload = StrokeUpload()
+        self._room_manager.connect(client)
         try:
             while (text := ws.receive_text()) is not None:
-                event = upload.accept(parse_message(text))
+                event = stroke_upload.consume_event(parse_message(text))
                 if event is not None:
-                    self._board.handle(client, event)
+                    self._room_manager.handle(client, event)
         except (EOFError, OSError):
             pass
         except ValueError:
             ws.close(websocket.CLOSE_PROTOCOL_ERROR)
         finally:
-            self._board.leave(client)
+            self._room_manager.leave(client)

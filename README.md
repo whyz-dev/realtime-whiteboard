@@ -22,10 +22,10 @@ If port 8080 is in use, run `make run PORT=8765` or add `--port 8765` to the Pyt
 
 - The server is split into layers:
   - [`server/server.py`](server/server.py) is the entry point. It opens a loopback TCP listening socket with `bind`, `listen`, and `accept` and gives each connection its own thread.
-  - [`server/controller.py`](server/controller.py) routes each request: it serves the client files, checks Host and Origin, upgrades `/ws` to WebSocket, and passes messages to the whiteboard.
+  - [`server/connection_handler.py`](server/connection_handler.py) serves client files, checks Host and Origin, upgrades `/ws` to WebSocket, and passes messages to the room manager.
   - [`server/protocol/`](server/protocol/) holds the transport protocols: HTTP request parsing and WebSocket handshake, framing, ping and close. They know nothing about the whiteboard.
   - [`server/messages.py`](server/messages.py) validates and encodes the JSON messages defined in [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
-  - [`server/whiteboard.py`](server/whiteboard.py) tracks room membership, replays history on join, and broadcasts room events in order. [`server/history.py`](server/history.py) holds the room's applied and undone actions.
+  - [`server/room_manager.py`](server/room_manager.py) tracks room membership, replays history on join, and broadcasts room events in order. [`server/history.py`](server/history.py) holds the room's applied and undone actions.
 - [`client/index.html`](client/index.html) is the markup, [`client/style.css`](client/style.css) the styles, and [`client/app.js`](client/app.js) the browser logic. The client keeps its temporary preview separate from the confirmed strokes it receives from the server.
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md) defines the messages shared by both sides. The starter is for small demos, not public deployment.
 

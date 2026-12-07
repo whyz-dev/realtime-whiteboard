@@ -38,8 +38,8 @@ def encode_message(event):
     return json.dumps(event, separators=(",", ":"))
 
 
-def wire_messages(event):
-    """Fit a completed stroke into bounded messages, without changing history."""
+def iter_outgoing_messages(event):
+    """Yield one message for an event, or several for a long stroke."""
     if event["type"] != "stroke" or len(event["points"]) <= MAX_BATCH_POINTS:
         yield event
         return
@@ -60,8 +60,11 @@ class StrokeUpload:
     def __init__(self):
         self._stroke = None
 
-    def accept(self, event):
-        """Return a board event only once a stroke is complete."""
+    def consume_event(self, event):
+        """Pass through ordinary events and assemble stroke chunks into one event.
+
+        Return None when there is nothing to forward.
+        """
         kind = event["type"] if event is not None else None
         if kind == "stroke_begin":
             self._stroke = {**event, "type": "stroke", "points": []}
@@ -76,7 +79,7 @@ class StrokeUpload:
             points.extend(event["points"])
             return None
 
-        # An end marker completes the upload; any other command interrupts it.
+        # Clear the pending upload. Only stroke_end can turn it into a stroke.
         stroke = self._stroke
         self._stroke = None
         if kind == "stroke_end":

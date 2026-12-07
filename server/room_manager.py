@@ -7,7 +7,7 @@ from history import RoomHistory
 ROOMS = ("room-1", "room-2")
 
 
-class Whiteboard:
+class RoomManager:
     def __init__(self):
         self._rooms = {name: RoomHistory() for name in ROOMS}
         self._clients = {}  # client -> room name, or None before joining
